@@ -1,6 +1,7 @@
 import 'package:docscan/features/camera/presentation/screens/camera_screen.dart';
 import 'package:docscan/features/home/presentation/screens/home_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MainShellScreen extends StatefulWidget {
   const MainShellScreen({super.key});
@@ -18,8 +19,38 @@ class _MainShellScreenState extends State<MainShellScreen> {
       const HomeScreen(),
       CameraScreen(isActive: _currentIndex == 1),
     ];
+    Future<void> _openPrivacyPolicy() async {
+      final Uri url = Uri.parse("https://devhopperspolicy.blogspot.com/2026/04/privacy-policy-for-doc-scanner.html?m=1");
+
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw 'Could not launch $url';
+      }
+    }
+
+    void _handleMenuClick(String value) {
+      if (value == "privacy") {
+        _openPrivacyPolicy();
+      }
+    }
+
 
     return Scaffold(
+      appBar: AppBar(
+        title: Text("Doc Scanner", style: TextStyle(
+          fontWeight: FontWeight.w800,
+        ),),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: _handleMenuClick,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: "privacy",
+                child: Text("Privacy Policy"),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,

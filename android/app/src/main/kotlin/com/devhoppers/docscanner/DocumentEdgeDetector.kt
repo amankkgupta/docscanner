@@ -1,4 +1,4 @@
-package com.example.docscan
+package com.devhoppers.docscanner
 
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Core

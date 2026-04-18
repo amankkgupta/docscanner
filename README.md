@@ -1,17 +1,29 @@
-# docscan
+# DocScanner
 
-A new Flutter project.
+Offline document scanner built with Flutter.
 
-## Getting Started
+## Android release notes
 
-This project is a starting point for a Flutter application.
+The Android application ID is `com.devhoppers.docscanner`.
 
-A few resources to get you started if this is your first Flutter project:
+Release signing is loaded from `android/key.properties` when present. If that
+file is missing, local release builds fall back to the debug signing key so the
+project remains buildable during development.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Create `android/key.properties` with:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```properties
+storePassword=your-keystore-password
+keyPassword=your-key-password
+keyAlias=upload
+storeFile=/absolute/path/to/upload-keystore.jks
+```
+
+Then build the upload bundle with:
+
+```bash
+flutter build appbundle
+```
+
+The app saves exports through Android MediaStore, so it does not request the
+high-risk `MANAGE_EXTERNAL_STORAGE` permission.

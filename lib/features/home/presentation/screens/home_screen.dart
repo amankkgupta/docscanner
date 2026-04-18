@@ -13,9 +13,6 @@ class HomeScreen extends ConsumerWidget {
     final sessionsAsync = ref.watch(sessionsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your Scans'),
-      ),
       body: sessionsAsync.when(
         data: (sessions) {
           if (sessions.isEmpty) {

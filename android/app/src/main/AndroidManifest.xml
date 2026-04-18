@@ -8,10 +8,9 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"
         tools:replace="android:maxSdkVersion" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
-        android:label="docscan"
+        android:label="DocScanner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
