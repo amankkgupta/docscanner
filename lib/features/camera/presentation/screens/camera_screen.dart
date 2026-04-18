@@ -6,9 +6,15 @@ import 'package:docscan/features/session_detail/presentation/screens/session_det
 import 'package:docscan/shared/widgets/empty_state_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class CameraScreen extends ConsumerStatefulWidget {
-  const CameraScreen({super.key});
+  const CameraScreen({
+    super.key,
+    required this.isActive,
+  });
+
+  final bool isActive;
 
   @override
   ConsumerState<CameraScreen> createState() => _CameraScreenState();
@@ -19,6 +25,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   CameraController? _controller;
   bool _isCapturing = false;
   bool _initializing = false;
+  bool _hasPermission = false;
+  bool _permissionChecked = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -26,7 +34,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   @override
   void initState() {
     super.initState();
-    Future.microtask(_setupCamera);
+    Future.microtask(_syncCameraLifecycle);
   }
 
   @override
@@ -35,13 +43,68 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant CameraScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      Future.microtask(_syncCameraLifecycle);
+    }
+  }
+
+  Future<void> _syncCameraLifecycle() async {
+    if (!widget.isActive) {
+      await _disposeCamera();
+      return;
+    }
+    await _setupCamera();
+  }
+
+  Future<void> _disposeCamera() async {
+    final controller = _controller;
+    _controller = null;
+    if (mounted) {
+      setState(() {
+        _initializing = false;
+      });
+    }
+    await controller?.dispose();
+  }
+
   Future<void> _setupCamera() async {
-    if (_initializing) {
+    if (!widget.isActive || _initializing) {
+      return;
+    }
+    if (_controller != null && _controller!.value.isInitialized) {
       return;
     }
     _initializing = true;
+    if (mounted) {
+      setState(() {});
+    }
+
+    final permissionStatus = await Permission.camera.request();
+    final granted = permissionStatus.isGranted;
+    if (!mounted) {
+      _initializing = false;
+      return;
+    }
+
+    setState(() {
+      _hasPermission = granted;
+      _permissionChecked = true;
+    });
+
+    if (!granted) {
+      _initializing = false;
+      if (mounted) {
+        setState(() {});
+      }
+      return;
+    }
+
     final cameras = await ref.read(availableCamerasProvider.future);
     if (!mounted) {
+      _initializing = false;
       return;
     }
     if (cameras.isEmpty) {
@@ -61,6 +124,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
     await controller.initialize();
+    await controller.setFocusMode(FocusMode.auto);
+    await controller.setExposureMode(ExposureMode.auto);
+    await controller.setZoomLevel(1.0);
     await controller.setFlashMode(FlashMode.off);
 
     if (!mounted) {
@@ -126,16 +192,41 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: _controller == null || !_controller!.value.isInitialized
-          ? const EmptyStateView(
-              title: 'Camera unavailable',
-              subtitle: 'Grant camera access on Android to start scanning documents.',
-              icon: Icons.camera_alt_outlined,
-            )
+      body: !_permissionChecked && widget.isActive
+          ? const Center(child: CircularProgressIndicator())
+          : !_hasPermission
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const EmptyStateView(
+                          title: 'Camera permission needed',
+                          subtitle:
+                              'Open the Camera tab and allow camera access to scan documents.',
+                          icon: Icons.camera_alt_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: _setupCamera,
+                          child: const Text('Allow camera'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _controller == null || !_controller!.value.isInitialized
+                  ? const EmptyStateView(
+                      title: 'Camera unavailable',
+                      subtitle:
+                          'Grant camera access on Android to start scanning documents.',
+                      icon: Icons.camera_alt_outlined,
+                    )
           : Stack(
               fit: StackFit.expand,
               children: [
-                CameraPreview(_controller!),
+                _CameraPreviewSurface(controller: _controller!),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -253,6 +344,31 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                   ),
               ],
             ),
+    );
+  }
+}
+
+class _CameraPreviewSurface extends StatelessWidget {
+  const _CameraPreviewSurface({required this.controller});
+
+  final CameraController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final previewSize = controller.value.previewSize;
+    if (previewSize == null) {
+      return CameraPreview(controller);
+    }
+
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: previewSize.height,
+          height: previewSize.width,
+          child: CameraPreview(controller),
+        ),
+      ),
     );
   }
 }

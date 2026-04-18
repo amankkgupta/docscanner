@@ -15,19 +15,21 @@ class PagePreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
       appBar: AppBar(
         title: Text(title),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
       ),
       body: InteractiveViewer(
         minScale: 0.8,
         maxScale: 4,
-        child: Center(
-          child: Image.file(
-            File(imagePath),
-            fit: BoxFit.contain,
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Center(
+            child: Image.file(
+              File(imagePath),
+              fit: BoxFit.contain,
+            ),
           ),
         ),
       ),

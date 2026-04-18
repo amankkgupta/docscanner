@@ -1,51 +1,88 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:docscan/data/models/scanned_page.dart';
 import 'package:docscan/data/models/scanner_session.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter_media_store/flutter_media_store.dart';
 
 class ExportSaveService {
-  Future<Directory> _baseDirectory() async {
-    final external = await getExternalStorageDirectory();
-    final root = external ?? await getApplicationDocumentsDirectory();
-    final exportDir = Directory(p.join(root.path, 'exports'));
-    if (!await exportDir.exists()) {
-      await exportDir.create(recursive: true);
-    }
-    return exportDir;
-  }
+  final FlutterMediaStore _mediaStore = FlutterMediaStore();
 
-  Future<File> savePdf({
+  Future<String> savePdf({
     required ScannerSession session,
     required File pdfFile,
   }) async {
-    final exportDir = await _baseDirectory();
-    final target = File(
-      p.join(exportDir.path, '${_safeName(session.name)}_${session.id}.pdf'),
+    final bytes = await pdfFile.readAsBytes();
+    final filePath = await _saveToMediaStore(
+      fileData: bytes,
+      mimeType: 'application/pdf',
+      rootFolderName: 'Documents',
+      folderName: 'DocScan',
+      fileName: '${_safeName(session.name)}_${session.id}.pdf',
     );
-    return pdfFile.copy(target.path);
+    return 'PDF saved to $filePath';
   }
 
-  Future<List<File>> saveImages(ScannerSession session) async {
-    final exportDir = await _baseDirectory();
-    final sessionDir = Directory(
-      p.join(exportDir.path, '${_safeName(session.name)}_${session.id}_jpg'),
-    );
-    if (!await sessionDir.exists()) {
-      await sessionDir.create(recursive: true);
-    }
-
-    final saved = <File>[];
+  Future<String> saveImages(ScannerSession session) async {
+    final folderName = 'DocScan/${_safeName(session.name)}';
     for (final page in session.pages) {
-      final target = File(
-        p.join(sessionDir.path, 'page_${page.pageIndex + 1}.jpg'),
+      final bytes = await File(page.croppedImagePath).readAsBytes();
+      await _saveToMediaStore(
+        fileData: bytes,
+        mimeType: 'image/jpeg',
+        rootFolderName: 'Pictures',
+        folderName: folderName,
+        fileName: 'page_${page.pageIndex + 1}.jpg',
       );
-      saved.add(await File(page.croppedImagePath).copy(target.path));
     }
-    return saved;
+    return '${session.pages.length} JPG files saved to Pictures/$folderName';
+  }
+
+  Future<String> saveImage({
+    required ScannerSession session,
+    required ScannedPage page,
+  }) async {
+    final bytes = await File(page.croppedImagePath).readAsBytes();
+    await _saveToMediaStore(
+      fileData: bytes,
+      mimeType: 'image/jpeg',
+      rootFolderName: 'Pictures',
+      folderName: 'DocScan/${_safeName(session.name)}',
+      fileName: 'page_${page.pageIndex + 1}.jpg',
+    );
+    return 'Page ${page.pageIndex + 1} saved to Pictures/DocScan/${_safeName(session.name)}';
   }
 
   String _safeName(String input) {
     return input.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
+  }
+
+  Future<String> _saveToMediaStore({
+    required Uint8List fileData,
+    required String mimeType,
+    required String rootFolderName,
+    required String folderName,
+    required String fileName,
+  }) async {
+    final completer = Completer<String>();
+    await _mediaStore.saveFile(
+      fileData: fileData,
+      mimeType: mimeType,
+      rootFolderName: rootFolderName,
+      folderName: folderName,
+      fileName: fileName,
+      onSuccess: (_, filePath) {
+        if (!completer.isCompleted) {
+          completer.complete(filePath);
+        }
+      },
+      onError: (errorMessage) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception(errorMessage));
+        }
+      },
+    );
+    return completer.future;
   }
 }

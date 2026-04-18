@@ -19,16 +19,23 @@ class CaptureReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
+  static const List<ScanFilter> _availableFilters = [
+    ScanFilter.original,
+    ScanFilter.blackWhite,
+  ];
+
   late ScanFilter _selectedFilter;
   late DocumentCorners _corners;
   bool _isSaving = false;
-  String? _previewPath;
 
   @override
   void initState() {
     super.initState();
-    _selectedFilter =
+    final initialFilter =
         widget.args.replacePage?.appliedFilter ?? ScanFilter.original;
+    _selectedFilter = _availableFilters.contains(initialFilter)
+        ? initialFilter
+        : ScanFilter.original;
     _corners = widget.args.corners;
   }
 
@@ -76,7 +83,6 @@ class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // backgroundColor: Colors.black,
       appBar: AppBar(title: const Text('Adjust scan')),
       body: Stack(
         children: [
@@ -92,13 +98,12 @@ class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
                           Positioned.fill(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                // color: Colors.black,
                                 borderRadius: BorderRadius.circular(24),
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(24),
                                 child: Image.file(
-                                  File(_previewPath ?? widget.args.imagePath),
+                                  File(widget.args.imagePath),
                                   fit: BoxFit.contain,
                                 ),
                               ),
@@ -124,7 +129,7 @@ class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemBuilder: (_, index) {
-                    final filter = ScanFilter.values[index];
+                    final filter = _availableFilters[index];
                     final selected = filter == _selectedFilter;
                     return ChoiceChip(
                       label: Text(_labelFor(filter)),
@@ -133,7 +138,7 @@ class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
                     );
                   },
                   separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemCount: ScanFilter.values.length,
+                  itemCount: _availableFilters.length,
                 ),
               ),
               Padding(
@@ -175,10 +180,10 @@ class _CaptureReviewScreenState extends ConsumerState<CaptureReviewScreen> {
     switch (filter) {
       case ScanFilter.original:
         return 'Original';
-      case ScanFilter.grayscale:
-        return 'Grayscale';
       case ScanFilter.blackWhite:
         return 'Black & White';
+      case ScanFilter.grayscale:
+        return 'Grayscale';
     }
   }
 }
@@ -418,10 +423,6 @@ class _CropOverlayPainter extends CustomPainter {
       ..lineTo(points[2].dx, points[2].dy)
       ..lineTo(points[3].dx, points[3].dy)
       ..close();
-
-    final mask = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    final overlayPaint = Paint()..color = Colors.black.withValues(alpha: 0.42);
-    canvas.drawPath(Path.combine(PathOperation.difference, mask, path), overlayPaint);
 
     final borderPaint = Paint()
       ..color = Colors.white

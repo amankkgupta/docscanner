@@ -16,7 +16,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Widget build(BuildContext context) {
     final pages = [
       const HomeScreen(),
-      const CameraScreen(),
+      CameraScreen(isActive: _currentIndex == 1),
     ];
 
     return Scaffold(

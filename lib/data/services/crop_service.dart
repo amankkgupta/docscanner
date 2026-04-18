@@ -39,7 +39,7 @@ class CropService {
 
     switch (filter) {
       case ScanFilter.original:
-        break;
+        return CropResult(bytes: warpedBytes, filter: filter);
       case ScanFilter.grayscale:
         output = img.grayscale(output);
         output = img.adjustColor(output, contrast: 1.15, brightness: 0.05);
@@ -49,7 +49,7 @@ class CropService {
         output = img.quantize(output, numberOfColors: 2);
     }
 
-    return CropResult(bytes: img.encodeJpg(output, quality: 88), filter: filter);
+    return CropResult(bytes: img.encodeJpg(output, quality: 96), filter: filter);
   }
 
   Future<Uint8List> _warpDocument({
@@ -108,7 +108,7 @@ class CropService {
       width: width,
       height: height,
     );
-    return img.encodeJpg(output, quality: 88);
+    return img.encodeJpg(output, quality: 96);
   }
 
   Future<List<int>> rotate({
@@ -127,6 +127,6 @@ class CropService {
     }
 
     final rotated = img.copyRotate(decoded, angle: normalizedTurns * 90);
-    return img.encodeJpg(rotated, quality: 88);
+    return img.encodeJpg(rotated, quality: 96);
   }
 }

@@ -21,7 +21,6 @@ class DocumentEdgeDetector {
     data class Candidate(
         val points: List<Point>,
         val score: Double,
-        val area: Double,
     )
 
     companion object {
@@ -345,28 +344,18 @@ class DocumentEdgeDetector {
         return Candidate(
             points = ordered,
             score = score,
-            area = area,
         )
     }
 
     private fun contractPerspectiveWidth(points: List<Point>, working: Mat): List<Point> {
         val ordered = orderCorners(points)
         val ratio = aspectRatio(ordered)
-//        val topWidth = distance(ordered[0], ordered[1])
-//        val bottomWidth = distance(ordered[3], ordered[2])
-//        val skewRatio = max(topWidth, bottomWidth) / max(1.0, min(topWidth, bottomWidth))
 
         var widthScale = when {
             ratio in 1.2..1.9 -> 0.91
             ratio in 0.9..2.5 -> 0.89
             else -> 0.92
         }
-//        widthScale -= when {
-//            skewRatio > 1.30 -> 0.08
-//            skewRatio > 1.16 -> 0.05
-//            skewRatio > 1.08 -> 0.03
-//            else -> 0.0
-//        }
         widthScale = widthScale.coerceIn(0.78, 0.93)
 
         val topMid = midpoint(ordered[0], ordered[1])
