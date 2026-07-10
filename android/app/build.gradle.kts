@@ -8,7 +8,7 @@ plugins {
 }
 
 dependencies {
-    implementation("org.opencv:opencv:4.10.0")
+    implementation("org.opencv:opencv:4.13.0")
 }
 
 val keystoreProperties =
@@ -27,7 +27,7 @@ val hasReleaseSigning =
 android {
     namespace = "com.devhoppers.docscanner"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
