@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PagePreviewScreen extends StatelessWidget {
   const PagePreviewScreen({
@@ -15,9 +15,7 @@ class PagePreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
+      appBar: AppBar(title: Text(title)),
       body: InteractiveViewer(
         minScale: 0.8,
         maxScale: 4,
@@ -29,6 +27,9 @@ class PagePreviewScreen extends StatelessWidget {
             child: Image.file(
               File(imagePath),
               fit: BoxFit.contain,
+              semanticLabel: title,
+              errorBuilder: (_, _, _) =>
+                  const Text('This scan image is unavailable.'),
             ),
           ),
         ),

@@ -1,97 +1,96 @@
-import 'dart:io';
-
 import 'package:docscan/core/utils/date_utils.dart';
 import 'package:docscan/data/models/scanner_session.dart';
 import 'package:docscan/features/camera/presentation/viewmodels/scanner_viewmodels.dart';
-import 'package:flutter/material.dart';
+import 'package:docscan/shared/widgets/scan_thumbnail.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SessionCard extends ConsumerWidget {
-  const SessionCard({
-    super.key,
-    required this.session,
-    required this.onOpen,
-  });
+enum _MenuAction { rename, delete, sharePdf, shareImages }
+
+class SessionCard extends ConsumerStatefulWidget {
+  const SessionCard({super.key, required this.session, required this.onOpen});
 
   final ScannerSession session;
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SessionCard> createState() => _SessionCardState();
+}
+
+class _SessionCardState extends ConsumerState<SessionCard> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.session;
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onOpen,
-      borderRadius: BorderRadius.circular(24),
-      child: Card(
+    final count = session.pages.length;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _busy ? null : widget.onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
           child: Row(
             children: [
-              _Thumbnail(path: session.firstThumbnailPath),
-              const SizedBox(width: 14),
+              ScanThumbnail(
+                path: session.firstThumbnailPath,
+                width: 72,
+                height: 96,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(session.name, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(AppDateUtils.formatCardDate(session.createdAt)),
+                    const SizedBox(height: 4),
                     Text(
-                      session.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      '$count ${count == 1 ? 'page' : 'pages'}${session.isDraft ? ' · Draft' : ''}',
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      AppDateUtils.formatCardDate(session.createdAt),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    if (session.isDraft && count > 0)
+                      TextButton(
+                        onPressed: _busy ? null : widget.onOpen,
+                        child: const Text('Resume scan'),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${session.pages.length} pages',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
                   ],
                 ),
               ),
-              PopupMenuButton<_MenuAction>(
-                onSelected: (action) async {
-                  switch (action) {
-                    case _MenuAction.rename:
-                      await _renameSession(context, ref);
-                    case _MenuAction.delete:
-                      await _deleteSession(context, ref);
-                    case _MenuAction.sharePdf:
-                      final file = await ref
-                          .read(pdfExportServiceProvider)
-                          .buildPdf(session);
-                      await ref.read(imageShareServiceProvider).sharePdf(file);
-                    case _MenuAction.shareImages:
-                      await ref.read(imageShareServiceProvider).shareImages(session);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: _MenuAction.rename,
-                    child: Text('Rename'),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  PopupMenuItem(
-                    value: _MenuAction.sharePdf,
-                    child: Text('Share as PDF'),
-                  ),
-                  PopupMenuItem(
-                    value: _MenuAction.shareImages,
-                    child: Text('Share as images'),
-                  ),
-                  PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: _MenuAction.delete,
-                    child: Text('Delete'),
-                  ),
-                ],
-              ),
+                )
+              else
+                PopupMenuButton<_MenuAction>(
+                  onSelected: _runAction,
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: _MenuAction.rename,
+                      child: Text('Rename'),
+                    ),
+                    if (!session.isDraft && count > 0) ...[
+                      const PopupMenuItem(
+                        value: _MenuAction.sharePdf,
+                        child: Text('Share PDF'),
+                      ),
+                      const PopupMenuItem(
+                        value: _MenuAction.shareImages,
+                        child: Text('Share JPGs'),
+                      ),
+                    ],
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: _MenuAction.delete,
+                      child: Text(session.isDraft ? 'Discard draft' : 'Delete'),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -99,16 +98,78 @@ class SessionCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _renameSession(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController(text: session.name);
-    final newName = await showDialog<String>(
+  Future<void> _runAction(_MenuAction action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final session = widget.session;
+      switch (action) {
+        case _MenuAction.rename:
+          final name = await _askForName(session.name);
+          if (mounted && name != null && name.isNotEmpty) {
+            await ref
+                .read(sessionsProvider.notifier)
+                .renameSession(session.id, name);
+          }
+        case _MenuAction.delete:
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(
+                session.isDraft ? 'Discard this draft?' : 'Delete this scan?',
+              ),
+              content: const Text(
+                'All pages in this scan will be removed from the library.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(session.isDraft ? 'Discard' : 'Delete'),
+                ),
+              ],
+            ),
+          );
+          if (mounted && confirmed == true) {
+            await ref.read(sessionsProvider.notifier).deleteSession(session.id);
+          }
+        case _MenuAction.sharePdf:
+          final share = ref.read(imageShareServiceProvider);
+          await ref
+              .read(pdfExportServiceProvider)
+              .usePdf(session, share.sharePdf);
+        case _MenuAction.shareImages:
+          await ref.read(imageShareServiceProvider).shareImages(session);
+      }
+    } catch (error, stack) {
+      debugPrint('Scan action failed: $error\n$stack');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not finish this action. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _askForName(String currentName) {
+    var name = currentName;
+    return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rename group'),
-        content: TextField(
-          controller: controller,
+        title: const Text('Rename scan'),
+        content: TextFormField(
+          initialValue: currentName,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Enter group name'),
+          decoration: const InputDecoration(labelText: 'Scan name'),
+          onChanged: (value) => name = value,
+          onFieldSubmitted: (value) => Navigator.pop(context, value.trim()),
         ),
         actions: [
           TextButton(
@@ -116,77 +177,10 @@ class SessionCard extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            onPressed: () => Navigator.pop(context, name.trim()),
             child: const Text('Save'),
           ),
         ],
-      ),
-    );
-
-    if (newName != null && newName.isNotEmpty) {
-      await ref.read(sessionsProvider.notifier).renameSession(session, newName);
-    }
-  }
-
-  Future<void> _deleteSession(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Delete scan group?'),
-            content: const Text(
-              'This removes all pages in the session from local storage.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-
-    if (confirmed) {
-      await ref.read(sessionsProvider.notifier).deleteSession(session);
-    }
-  }
-}
-
-enum _MenuAction {
-  rename,
-  delete,
-  sharePdf,
-  shareImages,
-}
-
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.path});
-
-  final String? path;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        width: 84,
-        height: 112,
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: path == null
-            ? Icon(Icons.description_outlined, color: theme.colorScheme.primary)
-            : Image.file(
-                File(path!),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Icon(
-                  Icons.broken_image_outlined,
-                  color: theme.colorScheme.error,
-                ),
-              ),
       ),
     );
   }

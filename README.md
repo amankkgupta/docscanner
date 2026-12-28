@@ -2,6 +2,17 @@
 
 Offline document scanner built with Flutter.
 
+## Android development
+
+Use Flutter 3.50.2 and JDK 25. The Android build uses Gradle 9.5.0, the Android Gradle Plugin 9.3.1, and NDK 28.2.13676358. Install the matching SDK platform and NDK through Android Studio. Run `flutter doctor -v` to confirm Flutter is using the intended JDK.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter analyze
+flutter test
+flutter run -d <android-device>
+```
+
 ## Android release notes
 
 The Android application ID is `com.devhoppers.docscanner`.
@@ -25,5 +36,4 @@ Then build the upload bundle with:
 flutter build appbundle
 ```
 
-The app saves exports through Android MediaStore, so it does not request the
-high-risk `MANAGE_EXTERNAL_STORAGE` permission.
+PDF export opens the system save dialog. JPGs are written to Pictures through MediaStore on Android 10 and newer. On earlier versions, choose a destination folder in the system picker. Scans and drafts are stored locally and excluded from Android backup and transfer.

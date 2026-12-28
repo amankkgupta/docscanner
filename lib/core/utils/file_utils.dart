@@ -6,31 +6,28 @@ import 'package:path_provider/path_provider.dart';
 class FileUtils {
   const FileUtils._();
 
-  static Future<Directory> appDocumentsDirectory() async {
-    return getApplicationDocumentsDirectory();
-  }
+  static Future<Directory> sessionsDirectory() async => Directory(
+    p.join((await getApplicationDocumentsDirectory()).path, 'sessions'),
+  );
 
-  static Future<Directory> ensureSessionDirectory(String sessionId) async {
-    final root = await appDocumentsDirectory();
-    final sessionDir = Directory(p.join(root.path, 'sessions', sessionId));
-    if (!await sessionDir.exists()) {
-      await sessionDir.create(recursive: true);
-    }
-    return sessionDir;
-  }
+  static Future<Directory> sessionDirectory(String sessionId) async =>
+      Directory(p.join((await sessionsDirectory()).path, sessionId));
 
-  static Future<String> uniqueFilePath({
-    required String sessionId,
-    required String fileName,
-  }) async {
-    final directory = await ensureSessionDirectory(sessionId);
-    return p.join(directory.path, fileName);
-  }
+  static Future<Directory> ensureSessionDirectory(String sessionId) async =>
+      (await sessionDirectory(sessionId)).create(recursive: true);
 
   static Future<void> safeDelete(String path) async {
     final file = File(path);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    if (await file.exists()) await file.delete();
+  }
+
+  static String exportName(String title) {
+    final clean = title.trim().replaceAll(
+      RegExp(r'[\x00-\x1F\x7F/\\:*?"<>|]+'),
+      '_',
+    );
+    final limited = String.fromCharCodes(clean.runes.take(50))
+        .replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
+    return limited.isEmpty ? 'Scan' : limited;
   }
 }

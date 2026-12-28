@@ -1,8 +1,6 @@
-enum ScanFilter {
-  original,
-  grayscale,
-  blackWhite,
-}
+import 'package:docscan/data/models/document_corners.dart';
+
+enum ScanFilter { original, grayscale, blackWhite, autoEnhance }
 
 class ScannedPage {
   ScannedPage({
@@ -13,6 +11,8 @@ class ScannedPage {
     required this.pageIndex,
     required this.appliedFilter,
     this.rotationQuarterTurns = 0,
+    this.corners,
+    this.rotationBaseImagePath,
   });
 
   final String id;
@@ -22,6 +22,14 @@ class ScannedPage {
   final int pageIndex;
   final ScanFilter appliedFilter;
   final int rotationQuarterTurns;
+  final DocumentCorners? corners;
+  final String? rotationBaseImagePath;
+
+  Iterable<String> get imagePaths => [
+    originalImagePath,
+    croppedImagePath,
+    ?rotationBaseImagePath,
+  ];
 
   ScannedPage copyWith({
     String? id,
@@ -31,6 +39,8 @@ class ScannedPage {
     int? pageIndex,
     ScanFilter? appliedFilter,
     int? rotationQuarterTurns,
+    DocumentCorners? corners,
+    String? rotationBaseImagePath,
   }) {
     return ScannedPage(
       id: id ?? this.id,
@@ -40,6 +50,9 @@ class ScannedPage {
       pageIndex: pageIndex ?? this.pageIndex,
       appliedFilter: appliedFilter ?? this.appliedFilter,
       rotationQuarterTurns: rotationQuarterTurns ?? this.rotationQuarterTurns,
+      corners: corners ?? this.corners,
+      rotationBaseImagePath:
+          rotationBaseImagePath ?? this.rotationBaseImagePath,
     );
   }
 
@@ -52,6 +65,9 @@ class ScannedPage {
       'pageIndex': pageIndex,
       'appliedFilter': appliedFilter.name,
       'rotationQuarterTurns': rotationQuarterTurns,
+      if (corners != null) 'corners': corners!.toJson(),
+      if (rotationBaseImagePath != null)
+        'rotationBaseImagePath': rotationBaseImagePath,
     };
   }
 
@@ -64,6 +80,13 @@ class ScannedPage {
       pageIndex: json['pageIndex'] as int,
       appliedFilter: ScanFilter.values.byName(json['appliedFilter'] as String),
       rotationQuarterTurns: (json['rotationQuarterTurns'] as int?) ?? 0,
+      corners: switch (json['corners']) {
+        final Map<dynamic, dynamic> corners => DocumentCorners.fromJson(
+          corners,
+        ),
+        _ => null,
+      },
+      rotationBaseImagePath: json['rotationBaseImagePath'] as String?,
     );
   }
 }

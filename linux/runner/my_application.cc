@@ -57,6 +57,10 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  g_autofree gchar* icon_path = g_build_filename(
+      fl_dart_project_get_assets_path(project), "lib", "assets",
+      "docscanlogo.png", nullptr);
+  gtk_window_set_icon_from_file(window, icon_path, nullptr);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

@@ -5,6 +5,13 @@ allprojects {
     }
 }
 
+// CameraX exposes CallbackToFutureAdapter in annotations on its API classes.
+project(":camera_android_camerax") {
+    pluginManager.withPlugin("com.android.library") {
+        dependencies.add("compileOnly", "androidx.concurrent:concurrent-futures:1.1.0")
+    }
+}
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

@@ -1,125 +1,53 @@
 import 'dart:io';
 
 import 'package:docscan/core/constants/channel_constants.dart';
+import 'package:docscan/data/models/document_corners.dart';
+import 'package:docscan/data/models/scan_analysis.dart';
 import 'package:flutter/services.dart';
 
-class DocumentCorners {
-  const DocumentCorners({
-    required this.topLeft,
-    required this.topRight,
-    required this.bottomRight,
-    required this.bottomLeft,
+class EdgeDetectionService {
+  const EdgeDetectionService();
+
+  static const _channel = MethodChannel(ChannelConstants.edgeDetection);
+
+  Future<DocumentCorners> detectEdges(String imagePath) async =>
+      (await analyzePhoto(imagePath)).corners ?? DocumentCorners.fullFrame();
+
+  Future<ScanAnalysis> analyzePhoto(String imagePath) =>
+      _analyze('analyzePhoto', {'imagePath': imagePath});
+
+  Future<ScanAnalysis> analyzeFrame({
+    required Uint8List luma,
+    required int width,
+    required int height,
+    required int rotation,
+    required bool mirrored,
+  }) => _analyze('analyzeFrame', {
+    'luma': luma,
+    'width': width,
+    'height': height,
+    'rotation': rotation,
+    'mirrored': mirrored,
   });
 
-  final PointRatio topLeft;
-  final PointRatio topRight;
-  final PointRatio bottomRight;
-  final PointRatio bottomLeft;
-
-  List<PointRatio> get values => [topLeft, topRight, bottomRight, bottomLeft];
-
-  PointRatio midpointTop() => PointRatio(
-        (topLeft.dx + topRight.dx) / 2,
-        (topLeft.dy + topRight.dy) / 2,
-      );
-
-  PointRatio midpointRight() => PointRatio(
-        (topRight.dx + bottomRight.dx) / 2,
-        (topRight.dy + bottomRight.dy) / 2,
-      );
-
-  PointRatio midpointBottom() => PointRatio(
-        (bottomLeft.dx + bottomRight.dx) / 2,
-        (bottomLeft.dy + bottomRight.dy) / 2,
-      );
-
-  PointRatio midpointLeft() => PointRatio(
-        (topLeft.dx + bottomLeft.dx) / 2,
-        (topLeft.dy + bottomLeft.dy) / 2,
-      );
-
-  DocumentCorners copyWith({
-    PointRatio? topLeft,
-    PointRatio? topRight,
-    PointRatio? bottomRight,
-    PointRatio? bottomLeft,
-  }) {
-    return DocumentCorners(
-      topLeft: topLeft ?? this.topLeft,
-      topRight: topRight ?? this.topRight,
-      bottomRight: bottomRight ?? this.bottomRight,
-      bottomLeft: bottomLeft ?? this.bottomLeft,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'topLeft': topLeft.toJson(),
-      'topRight': topRight.toJson(),
-      'bottomRight': bottomRight.toJson(),
-      'bottomLeft': bottomLeft.toJson(),
-    };
-  }
-
-  factory DocumentCorners.fromJson(Map<dynamic, dynamic> json) {
-    return DocumentCorners(
-      topLeft: PointRatio.fromJson(json['topLeft'] as Map<dynamic, dynamic>),
-      topRight: PointRatio.fromJson(json['topRight'] as Map<dynamic, dynamic>),
-      bottomRight:
-          PointRatio.fromJson(json['bottomRight'] as Map<dynamic, dynamic>),
-      bottomLeft:
-          PointRatio.fromJson(json['bottomLeft'] as Map<dynamic, dynamic>),
-    );
-  }
-
-  factory DocumentCorners.fullFrame() {
-    return const DocumentCorners(
-      topLeft: PointRatio(0.08, 0.08),
-      topRight: PointRatio(0.92, 0.08),
-      bottomRight: PointRatio(0.92, 0.92),
-      bottomLeft: PointRatio(0.08, 0.92),
-    );
-  }
-}
-
-class PointRatio {
-  const PointRatio(this.dx, this.dy);
-
-  final double dx;
-  final double dy;
-
-  Map<String, dynamic> toJson() => {'x': dx, 'y': dy};
-
-  factory PointRatio.fromJson(Map<dynamic, dynamic> json) {
-    return PointRatio(
-      (json['x'] as num).toDouble(),
-      (json['y'] as num).toDouble(),
-    );
-  }
-}
-
-class EdgeDetectionService {
-  EdgeDetectionService()
-      : _channel = const MethodChannel(ChannelConstants.edgeDetection);
-
-  final MethodChannel _channel;
-
-  Future<DocumentCorners> detectEdges(String imagePath) async {
-    if (!Platform.isAndroid) {
-      return DocumentCorners.fullFrame();
-    }
+  Future<ScanAnalysis> _analyze(
+    String method,
+    Map<String, Object> arguments,
+  ) async {
+    if (!Platform.isAndroid) return const ScanAnalysis();
 
     try {
-      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-        'detectEdges',
-        {'imagePath': imagePath},
+      final result = await _channel.invokeMapMethod<Object?, Object?>(
+        method,
+        arguments,
       );
-      if (result == null) {
-        return DocumentCorners.fullFrame();
-      }
-      return DocumentCorners.fromJson(result);
+      return result == null
+          ? const ScanAnalysis()
+          : ScanAnalysis.fromMessage(result);
+    } on MissingPluginException {
+      return const ScanAnalysis();
     } on PlatformException {
-      return DocumentCorners.fullFrame();
+      return const ScanAnalysis();
     }
   }
 }

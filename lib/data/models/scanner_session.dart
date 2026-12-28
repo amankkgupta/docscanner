@@ -6,12 +6,14 @@ class ScannerSession {
     required this.name,
     required this.createdAt,
     required this.pages,
+    this.isDraft = false,
   });
 
   final String id;
   final String name;
   final DateTime createdAt;
   final List<ScannedPage> pages;
+  final bool isDraft;
 
   String? get firstThumbnailPath =>
       pages.isEmpty ? null : pages.first.croppedImagePath;
@@ -21,12 +23,14 @@ class ScannerSession {
     String? name,
     DateTime? createdAt,
     List<ScannedPage>? pages,
+    bool? isDraft,
   }) {
     return ScannerSession(
       id: id ?? this.id,
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
       pages: pages ?? this.pages,
+      isDraft: isDraft ?? this.isDraft,
     );
   }
 
@@ -35,6 +39,7 @@ class ScannerSession {
       'id': id,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
+      'isDraft': isDraft,
       'pages': pages.map((page) => page.toJson()).toList(),
     };
   }
@@ -44,6 +49,7 @@ class ScannerSession {
       id: json['id'] as String,
       name: json['name'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      isDraft: (json['isDraft'] as bool?) ?? false,
       pages: (json['pages'] as List<dynamic>)
           .map((item) => ScannedPage.fromJson(item as Map<dynamic, dynamic>))
           .toList(),

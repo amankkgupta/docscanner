@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EmptyStateView extends StatelessWidget {
   const EmptyStateView({
@@ -6,11 +6,13 @@ class EmptyStateView extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.action,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +48,10 @@ class EmptyStateView extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            if (action case final widget?) ...[
+              const SizedBox(height: 16),
+              widget,
+            ],
           ],
         ),
       ),

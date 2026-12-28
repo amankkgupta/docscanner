@@ -5,7 +5,10 @@ class LocalStorageService {
 
   static const sessionsBoxName = 'scanner_sessions';
 
+  static bool get isInitialized => Hive.isBoxOpen(sessionsBoxName);
+
   static Future<void> initialize() async {
+    if (isInitialized) return;
     await Hive.initFlutter();
     await Hive.openBox<Map>(sessionsBoxName);
   }
