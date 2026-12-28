@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   const AppTheme._();
@@ -9,20 +8,17 @@ class AppTheme {
   static const _surfaceTint = Color(0xFFF4F7F5);
 
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.light,
-    ).copyWith(
-      secondary: _accent,
-      surface: Colors.white,
-      surfaceContainerHighest: const Color(0xFFE7ECEF),
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: _seed,
+          brightness: Brightness.light,
+        ).copyWith(
+          secondary: _accent,
+          surface: Colors.white,
+          surfaceContainerHighest: const Color(0xFFE7ECEF),
+        );
 
-    final textTheme = GoogleFonts.spaceGroteskTextTheme().copyWith(
-      bodyMedium: GoogleFonts.dmSans(),
-      bodyLarge: GoogleFonts.dmSans(fontSize: 16),
-      labelLarge: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
-    );
+    final textTheme = ThemeData(colorScheme: colorScheme).textTheme;
 
     return ThemeData(
       useMaterial3: true,
